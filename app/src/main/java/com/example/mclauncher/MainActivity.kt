@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,11 +58,32 @@ class MainActivity : ComponentActivity() {
                     primary = Orange, background = Bg, surface = Card, onSurface = Color.White
                 )
             ) {
-                var showSettings by remember { mutableStateOf(false) }
-                if (showSettings) {
-                    SettingsScreen(onBack = { showSettings = false })
+                val ctx = LocalContext.current
+                var username by remember { mutableStateOf(loadUsername(ctx)) }
+                var screen by remember { mutableStateOf("home") }
+
+                if (username.isEmpty()) {
+                    ProfileScreen(
+                        firstTime = true,
+                        currentName = "",
+                        onSaved = { username = it },
+                        onBack = {}
+                    )
+                } else if (screen == "settings") {
+                    SettingsScreen(onBack = { screen = "home" })
+                } else if (screen == "profile") {
+                    ProfileScreen(
+                        firstTime = false,
+                        currentName = username,
+                        onSaved = { username = it; screen = "home" },
+                        onBack = { screen = "home" }
+                    )
                 } else {
-                    LauncherScreen(onOpenSettings = { showSettings = true })
+                    LauncherScreen(
+                        username = username,
+                        onOpenSettings = { screen = "settings" },
+                        onOpenProfile = { screen = "profile" }
+                    )
                 }
             }
         }
@@ -69,7 +91,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun LauncherScreen(onOpenSettings: () -> Unit) {
+fun LauncherScreen(username: String, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit) {
     var isJava by remember { mutableStateOf(true) }
     var version by remember { mutableStateOf("1.26.3") }
     var loader by remember { mutableStateOf("Vanilla") }
@@ -91,13 +113,13 @@ fun LauncherScreen(onOpenSettings: () -> Unit) {
                 Modifier
                     .background(Card, Round)
                     .border(BorderStroke(1.dp, Line), Round)
-                    .clickable { msg = "Profile (jald aa raha hai)" }
+                    .clickable { onOpenProfile() }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.Default.Person, null, tint = Orange)
                 Spacer(Modifier.width(8.dp))
-                Text("Averon", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(username, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.weight(1f))
             ModeSwitch(isJava) { java ->
@@ -186,7 +208,7 @@ fun LauncherScreen(onOpenSettings: () -> Unit) {
 
         Spacer(Modifier.height(12.dp))
 
-        // PLAY BUTTON (progress andar hi bharta hai)
+        // PLAY BUTTON
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
         val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "playScale")
@@ -211,7 +233,7 @@ fun LauncherScreen(onOpenSettings: () -> Unit) {
                             }
                             running = false
                             progress = 0f
-                            msg = "Demo poora: ${if (isJava) "Java" else "Bedrock"} $version ($loader)"
+                            msg = "Demo poora: $username • ${if (isJava) "Java" else "Bedrock"} $version ($loader)"
                         }
                     }
                 },
@@ -254,7 +276,6 @@ fun HeroCard(isJava: Boolean, version: String, modifier: Modifier = Modifier) {
             .border(BorderStroke(1.dp, Line), Round),
         contentAlignment = Alignment.Center
     ) {
-        // Minecraft jaisa block pattern (image ki jagah)
         Canvas(Modifier.matchParentSize()) {
             val cell = 28.dp.toPx()
             val cols = (size.width / cell).toInt() + 1
