@@ -41,9 +41,9 @@ import kotlinx.coroutines.launch
 private val Bg = Color(0xFF07070A)
 private val Card = Color(0xFF14141A)
 private val Card2 = Color(0xFF0E0E12)
-private val Orange = Color(0xFFFF6A00)
-private val OrangeLight = Color(0xFFFF8A33)
-private val OrangeDark = Color(0xFFE05000)
+private val Orange = Color(0xFFD97757)
+private val OrangeLight = Color(0xFFE9A58B)
+private val OrangeDark = Color(0xFFC2603F)
 private val Line = Color(0xFF26262E)
 private val Muted = Color(0xFF9A9AA5)
 private val Round = RoundedCornerShape(12.dp)
@@ -138,7 +138,7 @@ fun LauncherScreen(onOpenSettings: () -> Unit) {
                 val borderColor by animateColorAsState(if (selected) Orange else Line, label = "vb")
                 Box(
                     Modifier
-                        .background(if (selected) Orange.copy(alpha = 0.12f) else Card, Round)
+                        .background(if (selected) Orange.copy(alpha = 0.15f) else Card, Round)
                         .border(BorderStroke(1.dp, borderColor), Round)
                         .clickable { version = v }
                         .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -197,7 +197,6 @@ fun LauncherScreen(onOpenSettings: () -> Unit) {
                 .scale(scale)
                 .shadow(14.dp, Round, ambientColor = Orange, spotColor = Orange)
                 .clip(Round)
-                .background(if (running) Card else Color.Transparent)
                 .background(
                     if (running) Brush.horizontalGradient(listOf(Card, Card))
                     else Brush.horizontalGradient(listOf(OrangeDark, OrangeLight))
