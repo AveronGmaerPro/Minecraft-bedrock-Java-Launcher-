@@ -3,20 +3,9 @@ package com.mcpemcje.launcher
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -24,65 +13,113 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val Bg = Color(0xFF07070A)
-private val Card = Color(0xFF14141A)
-private val Card2 = Color(0xFF0E0E12)
-private val Orange = Color(0xFFD97757)
-private val OrangeLight = Color(0xFFE9A58B)
-private val OrangeDark = Color(0xFFC2603F)
-private val Line = Color(0xFF26262E)
-private val Muted = Color(0xFF9A9AA5)
-private val Round = RoundedCornerShape(12.dp)
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Orange, background = Bg, surface = Card, onSurface = Color.White
+                colorScheme = lightColorScheme(
+                    primary = McTerra,
+                    background = McBg,
+                    surface = McCard,
+                    onSurface = McText,
+                    onBackground = McText
                 )
             ) {
-                val ctx = LocalContext.current
-                var username by remember { mutableStateOf(loadUsername(ctx)) }
-                var screen by remember { mutableStateOf("home") }
+                AppRoot()
+            }
+        }
+    }
+}
 
-                if (username.isEmpty()) {
-                    ProfileScreen(
-                        firstTime = true,
-                        currentName = "",
-                        onSaved = { username = it },
-                        onBack = {}
-                    )
-                } else if (screen == "settings") {
-                    SettingsScreen(onBack = { screen = "home" })
-                } else if (screen == "profile") {
-                    ProfileScreen(
-                        firstTime = false,
-                        currentName = username,
-                        onSaved = { username = it; screen = "home" },
-                        onBack = { screen = "home" }
-                    )
-                } else {
-                    LauncherScreen(
+@Composable
+fun AppRoot() {
+    val ctx = LocalContext.current
+    var username by remember { mutableStateOf(loadUsername(ctx)) }
+    var tab by remember { mutableStateOf("home") }
+    var editProfile by remember { mutableStateOf(false) }
+    var isJava by remember { mutableStateOf(true) }
+    var version by remember { mutableStateOf("1.26.3") }
+    var loader by remember { mutableStateOf("Vanilla") }
+
+    if (username.isEmpty()) {
+        ProfileScreen(
+            firstTime = true,
+            currentName = "",
+            onSaved = { username = it },
+            onBack = {}
+        )
+    } else if (editProfile) {
+        ProfileScreen(
+            firstTime = false,
+            currentName = username,
+            onSaved = { username = it; editProfile = false },
+            onBack = { editProfile = false }
+        )
+    } else {
+        val items: List<Triple<String, String, ImageVector>> = listOf(
+            Triple("home", "Home", Icons.Default.Home),
+            Triple("modpacks", "Modpacks", Icons.Default.Inventory2),
+            Triple("settings", "Settings", Icons.Default.Settings)
+        )
+        Scaffold(
+            containerColor = McBg,
+            bottomBar = {
+                NavigationBar(containerColor = McCard) {
+                    items.forEach { (key, label, icon) ->
+                        NavigationBarItem(
+                            selected = tab == key,
+                            onClick = { tab = key },
+                            icon = { Icon(icon, label) },
+                            label = { Text(label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = McTerra,
+                                selectedTextColor = McTerra,
+                                indicatorColor = McCard2,
+                                unselectedIconColor = McMuted,
+                                unselectedTextColor = McMuted
+                            )
+                        )
+                    }
+                }
+            }
+        ) { pad ->
+            Box(Modifier.padding(pad).fillMaxSize()) {
+                when (tab) {
+                    "home" -> HomeScreen(
                         username = username,
-                        onOpenSettings = { screen = "settings" },
-                        onOpenProfile = { screen = "profile" }
+                        isJava = isJava,
+                        onMode = { java ->
+                            isJava = java
+                            loader = if (java) "Vanilla" else "Release"
+                        },
+                        version = version,
+                        onVersion = { version = it },
+                        loader = loader,
+                        onLoader = { loader = it },
+                        onProfile = { editProfile = true }
+                    )
+                    "modpacks" -> ModpacksScreen()
+                    else -> SettingsScreen(
+                        username = username,
+                        onEditProfile = { editProfile = true },
+                        onFactoryReset = {
+                            username = ""
+                            tab = "home"
+                        }
                     )
                 }
             }
@@ -91,300 +128,311 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun LauncherScreen(username: String, onOpenSettings: () -> Unit, onOpenProfile: () -> Unit) {
-    var isJava by remember { mutableStateOf(true) }
-    var version by remember { mutableStateOf("1.26.3") }
-    var loader by remember { mutableStateOf("Vanilla") }
-    var menuOpen by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf("") }
+fun InfoChip(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.background(McCard, McPill).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = McTerra, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Column {
+            Text(label, color = McMuted, fontSize = 10.sp)
+            Text(value, color = McText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(
+    username: String,
+    isJava: Boolean,
+    onMode: (Boolean) -> Unit,
+    version: String,
+    onVersion: (String) -> Unit,
+    loader: String,
+    onLoader: (String) -> Unit,
+    onProfile: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var progress by remember { mutableStateOf(0f) }
     var running by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var msg by remember { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
 
+    val ramMb = remember { savedRamMb(ctx) }
+    val javaVer = remember { settingsPrefs(ctx).getString("java_ver", "17") ?: "17" }
     val loaders = if (isJava) listOf("Vanilla", "Fabric", "Forge") else listOf("Release", "Preview")
     val versions = listOf("1.26.3", "1.21.4", "1.20.1", "1.19.4", "1.16.5", "1.12.2")
 
-    Column(
-        Modifier.fillMaxSize().background(Bg).systemBarsPadding().padding(16.dp)
-    ) {
-        // TOP BAR
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier
-                    .background(Card, Round)
-                    .border(BorderStroke(1.dp, Line), Round)
-                    .clickable { onOpenProfile() }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Person, null, tint = Orange)
-                Spacer(Modifier.width(8.dp))
-                Text(username, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-            Spacer(Modifier.weight(1f))
-            ModeSwitch(isJava) { java ->
-                isJava = java
-                loader = if (java) "Vanilla" else "Release"
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Default.Settings, "Settings", tint = Color.White)
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // MIDDLE
-        Row(Modifier.weight(1f).fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SideButton(Icons.Default.Gamepad, "Control") { msg = "Custom Control" }
-                SideButton(Icons.Default.Tune, "Custom") { msg = "Custom Control 2" }
-            }
-            HeroCard(
-                isJava = isJava,
-                version = version,
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp)
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        // TITLE + AVATAR
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (isJava) "Minecraft Java" else "Minecraft Bedrock",
+                color = McText,
+                fontSize = 28.sp,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SideButton(Icons.Default.Folder, "Files") { msg = "File option" }
-                SideButton(Icons.Default.Share, "Log") { msg = "Log file share" }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // VERSION CARDS
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(versions) { v ->
-                val selected = v == version
-                val borderColor by animateColorAsState(if (selected) Orange else Line, label = "vb")
-                Box(
-                    Modifier
-                        .background(if (selected) Orange.copy(alpha = 0.15f) else Card, Round)
-                        .border(BorderStroke(1.dp, borderColor), Round)
-                        .clickable { version = v }
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        v,
-                        color = if (selected) Orange else Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                }
+            Box(
+                Modifier.size(44.dp).clip(McPill).background(McTerra, McPill).clickable { onProfile() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    username.take(1).uppercase(),
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
         Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillChip("Java", isJava) { onMode(true) }
+            PillChip("Bedrock", !isJava) { onMode(false) }
+        }
 
-        // LOADER ROW
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Inventory2, null, tint = Orange)
-            Spacer(Modifier.width(8.dp))
-            Text("Type", color = Muted, fontSize = 14.sp)
-            Spacer(Modifier.weight(1f))
-            Box {
+        Spacer(Modifier.height(16.dp))
+
+        // HERO CARD
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(McCardShape)
+                .background(
+                    Brush.radialGradient(listOf(Color(0xFF5A2A14), Color(0xFF0B0908))),
+                    McCardShape
+                )
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.logo),
+                contentDescription = "MC Launcher",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(bottom = 50.dp)
+                    .fillMaxHeight(0.7f)
+                    .aspectRatio(1f)
+            )
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                Text("$loader $version", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isJava) "Java Edition" else "Bedrock Edition",
+                    color = Color(0xFFE9C9B5),
+                    fontSize = 13.sp
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // INFO CHIPS
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InfoChip(Icons.Default.Memory, "RAM", "%.1f GB".format(ramMb / 1024f), Modifier.weight(1f))
+            InfoChip(Icons.Default.Coffee, "Java", javaVer, Modifier.weight(1f))
+            InfoChip(Icons.Default.Speed, "Renderer", "Auto", Modifier.weight(1f))
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // LOADER CHIPS
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            loaders.forEach { l -> PillChip(l, l == loader) { onLoader(l) } }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // PLAY + VERSION
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier
+                    .weight(1.4f)
+                    .height(56.dp)
+                    .clip(McPill)
+                    .background(
+                        if (running) Brush.horizontalGradient(listOf(McCard2, McCard2))
+                        else Brush.horizontalGradient(listOf(McTerraDark, McTerraLight)),
+                        McPill
+                    )
+                    .clickable {
+                        if (!running) {
+                            running = true
+                            scope.launch {
+                                for (i in 0..100) {
+                                    progress = i / 100f
+                                    delay(30)
+                                }
+                                running = false
+                                progress = 0f
+                                msg = "Demo poora: $username • ${if (isJava) "Java" else "Bedrock"} $version ($loader)"
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (running) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(progress)
+                            .background(Brush.horizontalGradient(listOf(McTerraDark, McTerraLight)))
+                    )
+                }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (running) "${(progress * 100).toInt()}%" else "PLAY",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 3.sp
+                    )
+                }
+            }
+            Box(Modifier.weight(1f)) {
                 Row(
                     Modifier
-                        .background(Card, Round)
-                        .border(BorderStroke(1.dp, Line), Round)
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .background(McCard2, McPill)
+                        .clip(McPill)
                         .clickable { menuOpen = true }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Text(loader, color = Color.White)
-                    Icon(Icons.Default.ArrowDropDown, null, tint = Orange)
+                    Text(version, color = McText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Icon(Icons.Default.ArrowDropDown, null, tint = McTerra)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    loaders.forEach {
+                    versions.forEach { v ->
                         DropdownMenuItem(
-                            text = { Text(it) },
-                            onClick = { loader = it; menuOpen = false }
+                            text = { Text(v, color = McText) },
+                            onClick = { onVersion(v); menuOpen = false }
                         )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        // PLAY BUTTON
-        val interaction = remember { MutableInteractionSource() }
-        val pressed by interaction.collectIsPressedAsState()
-        val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "playScale")
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .scale(scale)
-                .shadow(14.dp, Round, ambientColor = Orange, spotColor = Orange)
-                .clip(Round)
-                .background(
-                    if (running) Brush.horizontalGradient(listOf(Card, Card))
-                    else Brush.horizontalGradient(listOf(OrangeDark, OrangeLight))
-                )
-                .clickable(interactionSource = interaction, indication = null) {
-                    if (!running) {
-                        running = true
-                        scope.launch {
-                            for (i in 0..100) {
-                                progress = i / 100f
-                                delay(30)
-                            }
-                            running = false
-                            progress = 0f
-                            msg = "Demo poora: $username • ${if (isJava) "Java" else "Bedrock"} $version ($loader)"
-                        }
-                    }
-                },
-            contentAlignment = Alignment.CenterStart
-        ) {
-            if (running) {
-                Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(progress)
-                        .background(Brush.horizontalGradient(listOf(OrangeDark, OrangeLight)))
-                )
-            }
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    if (running) "${(progress * 100).toInt()}%" else "PLAY",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black,
-                    color = if (running) Color.White else Color.Black,
-                    letterSpacing = 5.sp
-                )
-            }
+        if (msg.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(msg, color = McTerra, fontSize = 12.sp)
         }
-
-        Spacer(Modifier.height(10.dp))
-        Text(
-            if (msg.isEmpty()) "Ready" else msg,
-            color = if (msg.isEmpty()) Muted else Orange,
-            fontSize = 12.sp
-        )
     }
 }
 
+data class Pack(val name: String, val desc: String, val color: Color)
+
 @Composable
-fun HeroCard(isJava: Boolean, version: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .clip(Round)
-            .background(Brush.radialGradient(listOf(Orange.copy(alpha = 0.28f), Card2, Bg), radius = 700f))
-            .border(BorderStroke(1.dp, Line), Round),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val cell = 28.dp.toPx()
-            val cols = (size.width / cell).toInt() + 1
-            val rows = (size.height / cell).toInt() + 1
-            for (r in 0 until rows) {
-                for (c in 0 until cols) {
-                    val a = ((r * 37 + c * 91 + r * c) % 7) / 7f * 0.07f
-                    drawRect(
-                        color = Color.White.copy(alpha = a),
-                        topLeft = Offset(c * cell + 1f, r * cell + 1f),
-                        size = Size(cell - 2f, cell - 2f)
-                    )
+fun ModpacksScreen() {
+    val packs = remember {
+        listOf(
+            Pack("Reclamation", "Survival modpack, naye adventures", Color(0xFF4F7A55)),
+            Pack("Create Performance", "Create mod + FPS boost", Color(0xFF1F2A33)),
+            Pack("Fabulously Optimized", "Kam RAM, zyada FPS", Color(0xFF8A5A2B)),
+            Pack("Better MC", "Vanilla+ experience", Color(0xFF5B4B8A)),
+            Pack("Simply Optimized", "Low-end phones ke liye", Color(0xFF2F6F73))
+        )
+    }
+    val installed = remember { mutableStateMapOf<String, Boolean>() }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("All") }
+
+    val shown = packs.filter { p ->
+        p.name.contains(query, ignoreCase = true) && when (filter) {
+            "Installed" -> installed[p.name] == true
+            "Explore" -> installed[p.name] != true
+            else -> true
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        Text(
+            "Modpacks",
+            color = McText,
+            fontSize = 28.sp,
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(14.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            singleLine = true,
+            shape = McPill,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = McCard,
+                unfocusedContainerColor = McCard,
+                focusedBorderColor = McTerra,
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = McText,
+                unfocusedTextColor = McText,
+                cursorColor = McTerra,
+                focusedPlaceholderColor = McMuted,
+                unfocusedPlaceholderColor = McMuted,
+                focusedLeadingIconColor = McMuted,
+                unfocusedLeadingIconColor = McMuted
+            )
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "Installed", "Explore").forEach { f ->
+                PillChip(f, f == filter) { filter = f }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(shown) { p ->
+                val isInstalled = installed[p.name] == true
+                Column(
+                    Modifier.fillMaxWidth().background(McCard, McCardShape).padding(16.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(60.dp).clip(RoundedCornerShapeSmall).background(p.color, RoundedCornerShapeSmall),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                p.name.take(1),
+                                color = Color.White,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(p.name, color = McText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(p.desc, color = McMuted, fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(McPill)
+                            .background(if (isInstalled) McCard2 else McTerra, McPill)
+                            .clickable { installed[p.name] = !isInstalled },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (isInstalled) "Installed ✓" else "Install",
+                            color = if (isInstalled) McText else Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                    }
                 }
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CubeLogo(Modifier.size(84.dp))
-            Spacer(Modifier.height(14.dp))
-            Text("MC Launcher", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.width(40.dp).height(3.dp).background(Orange, Round))
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "${if (isJava) "Java" else "Bedrock"}  •  $version",
-                color = Muted, fontSize = 13.sp, letterSpacing = 1.sp
-            )
-        }
     }
 }
 
-@Composable
-fun CubeLogo(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        fun p(x: Float, y: Float) = Offset(x * w, y * h)
-
-        val top = Path().apply {
-            moveTo(p(0.5f, 0.05f).x, p(0.5f, 0.05f).y)
-            lineTo(p(0.95f, 0.28f).x, p(0.95f, 0.28f).y)
-            lineTo(p(0.5f, 0.5f).x, p(0.5f, 0.5f).y)
-            lineTo(p(0.05f, 0.28f).x, p(0.05f, 0.28f).y)
-            close()
-        }
-        val left = Path().apply {
-            moveTo(p(0.05f, 0.28f).x, p(0.05f, 0.28f).y)
-            lineTo(p(0.5f, 0.5f).x, p(0.5f, 0.5f).y)
-            lineTo(p(0.5f, 0.95f).x, p(0.5f, 0.95f).y)
-            lineTo(p(0.05f, 0.72f).x, p(0.05f, 0.72f).y)
-            close()
-        }
-        val right = Path().apply {
-            moveTo(p(0.95f, 0.28f).x, p(0.95f, 0.28f).y)
-            lineTo(p(0.5f, 0.5f).x, p(0.5f, 0.5f).y)
-            lineTo(p(0.5f, 0.95f).x, p(0.5f, 0.95f).y)
-            lineTo(p(0.95f, 0.72f).x, p(0.95f, 0.72f).y)
-            close()
-        }
-        drawPath(top, OrangeLight)
-        drawPath(left, Orange)
-        drawPath(right, OrangeDark)
-    }
-}
-
-@Composable
-fun ModeSwitch(isJava: Boolean, onChange: (Boolean) -> Unit) {
-    val offset by animateDpAsState(if (isJava) 0.dp else 82.dp, label = "sw")
-    Box(
-        Modifier
-            .background(Card, Round)
-            .border(BorderStroke(1.dp, Line), Round)
-            .padding(3.dp)
-    ) {
-        Box(
-            Modifier
-                .offset(x = offset)
-                .width(82.dp)
-                .height(36.dp)
-                .background(Orange, RoundedCornerShape(9.dp))
-        )
-        Row {
-            Box(
-                Modifier.width(82.dp).height(36.dp).clickable { onChange(true) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Java", color = if (isJava) Color.Black else Color.White, fontWeight = FontWeight.Bold)
-            }
-            Box(
-                Modifier.width(82.dp).height(36.dp).clickable { onChange(false) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Bedrock", color = if (!isJava) Color.Black else Color.White, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-fun SideButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .size(64.dp)
-            .background(Card, Round)
-            .border(BorderStroke(1.dp, Line), Round)
-            .clickable { onClick() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(icon, label, tint = Orange)
-        Text(label, color = Color.White, fontSize = 10.sp)
-    }
-}
+private val RoundedCornerShapeSmall = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
