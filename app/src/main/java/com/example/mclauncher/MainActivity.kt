@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -52,8 +53,8 @@ fun AppRoot() {
     var tab by remember { mutableStateOf("home") }
     var editProfile by remember { mutableStateOf(false) }
     var isJava by remember { mutableStateOf(true) }
-    var version by remember { mutableStateOf("1.26.3") }
-    var loader by remember { mutableStateOf("Vanilla") }
+    var version by remember { mutableStateOf("1.21.4") }
+    var loader by remember { mutableStateOf("Fabric") }
 
     if (username.isEmpty()) {
         ProfileScreen(
@@ -104,7 +105,7 @@ fun AppRoot() {
                         isJava = isJava,
                         onMode = { java ->
                             isJava = java
-                            loader = if (java) "Vanilla" else "Release"
+                            loader = if (java) "Fabric" else "Release"
                         },
                         version = version,
                         onVersion = { version = it },
@@ -166,27 +167,29 @@ fun HomeScreen(
     val versions = listOf("1.26.3", "1.21.4", "1.20.1", "1.19.4", "1.16.5", "1.12.2")
 
     Column(Modifier.fillMaxSize().padding(20.dp)) {
-        // TITLE + AVATAR
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(id = R.drawable.logo),
+                contentDescription = "MC Launcher",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+            )
+            Spacer(Modifier.width(10.dp))
             Text(
                 if (isJava) "Minecraft Java" else "Minecraft Bedrock",
                 color = McText,
-                fontSize = 28.sp,
+                fontSize = 24.sp,
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
-            Box(
-                Modifier.size(44.dp).clip(McPill).background(McTerra, McPill).clickable { onProfile() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    username.take(1).uppercase(),
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            PixelAvatar(
+                Modifier
+                    .size(44.dp)
+                    .clip(McPill)
+                    .border(2.dp, McCard2, McPill)
+                    .clickable { onProfile() }
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -197,32 +200,33 @@ fun HomeScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // HERO CARD
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(McCardShape)
-                .background(
-                    Brush.radialGradient(listOf(Color(0xFF5A2A14), Color(0xFF0B0908))),
-                    McCardShape
-                )
         ) {
+            LandscapeArt(Modifier.matchParentSize())
             Image(
                 painter = painterResource(id = R.drawable.logo),
-                contentDescription = "MC Launcher",
+                contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(bottom = 50.dp)
-                    .fillMaxHeight(0.7f)
-                    .aspectRatio(1f)
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(16.dp))
             )
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                Text("$loader $version", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (isJava) "Java Edition" else "Bedrock Edition",
-                    color = Color(0xFFE9C9B5),
+                    "$loader $version",
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    if (isJava) "Java Edition  •  $username" else "Bedrock Edition  •  $username",
+                    color = Color(0xFFE9E3D8),
                     fontSize = 13.sp
                 )
             }
@@ -230,23 +234,20 @@ fun HomeScreen(
 
         Spacer(Modifier.height(14.dp))
 
-        // INFO CHIPS
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InfoChip(Icons.Default.Memory, "RAM", "%.1f GB".format(ramMb / 1024f), Modifier.weight(1f))
             InfoChip(Icons.Default.Coffee, "Java", javaVer, Modifier.weight(1f))
-            InfoChip(Icons.Default.Speed, "Renderer", "Auto", Modifier.weight(1f))
+            InfoChip(Icons.Default.Speed, "Renderer", "Vulkan", Modifier.weight(1f))
         }
 
         Spacer(Modifier.height(12.dp))
 
-        // LOADER CHIPS
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             loaders.forEach { l -> PillChip(l, l == loader) { onLoader(l) } }
         }
 
         Spacer(Modifier.height(14.dp))
 
-        // PLAY + VERSION
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 Modifier
@@ -297,8 +298,8 @@ fun HomeScreen(
                     Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .background(McCard2, McPill)
                         .clip(McPill)
+                        .background(McCard2, McPill)
                         .clickable { menuOpen = true }
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -341,6 +342,7 @@ fun ModpacksScreen() {
     val installed = remember { mutableStateMapOf<String, Boolean>() }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
+    val small = RoundedCornerShape(14.dp)
 
     val shown = packs.filter { p ->
         p.name.contains(query, ignoreCase = true) && when (filter) {
@@ -396,7 +398,7 @@ fun ModpacksScreen() {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(60.dp).clip(RoundedCornerShapeSmall).background(p.color, RoundedCornerShapeSmall),
+                            Modifier.size(60.dp).clip(small).background(p.color, small),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -434,5 +436,3 @@ fun ModpacksScreen() {
         }
     }
 }
-
-private val RoundedCornerShapeSmall = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
