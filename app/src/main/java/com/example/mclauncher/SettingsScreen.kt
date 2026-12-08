@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -94,7 +95,7 @@ fun SettingsScreen(username: String, onEditProfile: () -> Unit, onFactoryReset: 
                             }
                         }
                     }
-                    AccountCard(username, onEditProfile)
+                    AccountCard(username, onEditProfile, onFactoryReset)
                     SectionCard {
                         Text("Advanced", color = McText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(10.dp))
@@ -108,7 +109,7 @@ fun SettingsScreen(username: String, onEditProfile: () -> Unit, onFactoryReset: 
                             value = jvm,
                             onValueChange = { jvm = it; prefs.edit().putString("jvm_args", it).apply() },
                             singleLine = true,
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = McTerra,
@@ -132,7 +133,7 @@ fun SettingsScreen(username: String, onEditProfile: () -> Unit, onFactoryReset: 
                         }
                     }
                 }
-                "Account" -> AccountCard(username, onEditProfile)
+                "Account" -> AccountCard(username, onEditProfile, onFactoryReset)
                 "Performance" -> SectionCard {
                     Text("Java RAM", color = McText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("Phone ki RAM: ${"%.1f".format(totalMb / 1024f)} GB", color = McMuted, fontSize = 13.sp)
@@ -209,17 +210,13 @@ fun SettingsScreen(username: String, onEditProfile: () -> Unit, onFactoryReset: 
 }
 
 @Composable
-fun AccountCard(username: String, onEdit: () -> Unit) {
+fun AccountCard(username: String, onEdit: () -> Unit, onSignOut: () -> Unit) {
+    val ctx = LocalContext.current
     SectionCard {
         Text("Account", color = McText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(52.dp).clip(McPill).background(McTerra, McPill),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(username.take(1).uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+            PixelAvatar(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(username, color = McText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -227,14 +224,33 @@ fun AccountCard(username: String, onEdit: () -> Unit) {
                     Text("Local", color = McMuted, fontSize = 12.sp)
                 }
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
                 Modifier
+                    .weight(1f)
+                    .clip(McPill)
+                    .background(McCard2, McPill)
+                    .clickable { onEdit() }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Edit", color = McText, fontWeight = FontWeight.Bold)
+            }
+            Box(
+                Modifier
+                    .weight(1f)
                     .clip(McPill)
                     .background(McTerra, McPill)
-                    .clickable { onEdit() }
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .clickable {
+                        saveUsername(ctx, "")
+                        onSignOut()
+                    }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text("Edit", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Sign Out", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
     }
