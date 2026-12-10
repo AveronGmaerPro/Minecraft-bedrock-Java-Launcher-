@@ -170,9 +170,9 @@ fun HomeScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
                 painter = painterResource(id = R.drawable.logo),
-                contentDescription = "MC Launcher",
+                contentDescription = "Rhythm Launcher",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
             )
             Spacer(Modifier.width(10.dp))
             Text(
@@ -214,8 +214,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(12.dp)
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
             )
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                 Text(
