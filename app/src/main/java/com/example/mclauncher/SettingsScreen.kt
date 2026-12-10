@@ -177,7 +177,7 @@ fun SettingsScreen(username: String, onEditProfile: () -> Unit, onFactoryReset: 
                     )
                 }
                 else -> SectionCard {
-                    Text("MC Launcher", color = McText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Rhythm Launcher", color = McText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text("Version 1.0", color = McMuted, fontSize = 14.sp)
                     Spacer(Modifier.height(6.dp))
