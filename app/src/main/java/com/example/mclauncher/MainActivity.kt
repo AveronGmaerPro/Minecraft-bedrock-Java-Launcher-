@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -53,8 +52,8 @@ fun AppRoot() {
     var tab by remember { mutableStateOf("home") }
     var editProfile by remember { mutableStateOf(false) }
     var isJava by remember { mutableStateOf(true) }
-    var version by remember { mutableStateOf("1.21.4") }
-    var loader by remember { mutableStateOf("Fabric") }
+    var version by remember { mutableStateOf("1.12.2") }
+    var loader by remember { mutableStateOf("Vanilla") }
 
     if (username.isEmpty()) {
         ProfileScreen(
@@ -105,7 +104,7 @@ fun AppRoot() {
                         isJava = isJava,
                         onMode = { java ->
                             isJava = java
-                            loader = if (java) "Fabric" else "Release"
+                            loader = if (java) "Vanilla" else "Release"
                         },
                         version = version,
                         onVersion = { version = it },
@@ -160,11 +159,24 @@ fun HomeScreen(
     var running by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
     var menuOpen by remember { mutableStateOf(false) }
+    var all by remember { mutableStateOf<List<McVersion>>(emptyList()) }
 
     val ramMb = remember { savedRamMb(ctx) }
     val javaVer = remember { settingsPrefs(ctx).getString("java_ver", "17") ?: "17" }
+    val showSnaps = remember { settingsPrefs(ctx).getBoolean("show_snapshots", false) }
     val loaders = if (isJava) listOf("Vanilla", "Fabric", "Forge") else listOf("Release", "Preview")
-    val versions = listOf("1.26.3", "1.21.4", "1.20.1", "1.19.4", "1.16.5", "1.12.2")
+
+    LaunchedEffect(Unit) {
+        try {
+            all = fetchVersions()
+        } catch (e: Exception) {
+            msg = "Internet se version list nahi mili"
+        }
+    }
+
+    val fallback = listOf("1.21.4", "1.20.1", "1.19.4", "1.16.5", "1.12.2")
+    val shown = all.filter { it.type == "release" || (showSnaps && it.type == "snapshot") }
+    val versionNames = if (shown.isEmpty()) fallback else shown.map { it.id }
 
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,15 +273,28 @@ fun HomeScreen(
                     )
                     .clickable {
                         if (!running) {
-                            running = true
                             scope.launch {
-                                for (i in 0..100) {
-                                    progress = i / 100f
-                                    delay(30)
+                                running = true
+                                progress = 0f
+                                try {
+                                    if (!isJava) {
+                                        msg = "Bedrock Mojang se download nahi hota. Apna Minecraft chahiye."
+                                    } else {
+                                        val v = all.firstOrNull { it.id == version }
+                                        if (v == null) {
+                                            msg = "Version list nahi mili. Internet check kijiye."
+                                        } else if (isDownloaded(ctx, v.id)) {
+                                            msg = "${v.id} pehle se download hai"
+                                        } else {
+                                            downloadVersion(ctx, v) { progress = it }
+                                            msg = "${v.id} download ho gaya"
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    msg = "Download fail: ${e.message ?: "error"}"
                                 }
                                 running = false
                                 progress = 0f
-                                msg = "Demo poora: $username • ${if (isJava) "Java" else "Bedrock"} $version ($loader)"
                             }
                         }
                     },
@@ -309,7 +334,7 @@ fun HomeScreen(
                     Icon(Icons.Default.ArrowDropDown, null, tint = McTerra)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    versions.forEach { v ->
+                    versionNames.forEach { v ->
                         DropdownMenuItem(
                             text = { Text(v, color = McText) },
                             onClick = { onVersion(v); menuOpen = false }
